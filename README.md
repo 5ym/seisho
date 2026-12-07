@@ -73,6 +73,10 @@ jobs:
 
 CSS は Quarkdown の `.css` で読み込みます。見出しの色や帯、余白などを変えられます。
 
+Quarkdown の `.css` は宣言にすべて `!important` を付けます。`@keyframes` の中の `!important` はブラウザが捨てるので、CSS アニメーションの keyframes は `.css` に書いても空になります。keyframes だけは `<style>` で書いた HTML のファイルを作り、文書の中 (最初のスライドの中。区切りの前に置くと空のスライドが 1 枚増えます) で `.html {.read {anim.html}}` として読んでください。動かす指定 (`animation`) は `.css` に書けます。
+
+配る用の PDF とカンペの PDF も、アニメーションの始めの姿で描かれます。素の姿を動き終わった姿にし、`html.print-pdf` (reveal.js が印刷のときに付ける) では `animation: none` にしてください。
+
 ## GitHub Pages に出す
 
 `pages: true` にすると、`output-dir` の中身 (PDF とスライドの HTML) に一覧のページ (`index.html`) を足して GitHub Pages に出します。一覧には文書ごとにタイトル (`.docname`) と、スライドなら発表用の HTML、配る用の PDF へのリンクが並びます。
