@@ -175,8 +175,9 @@ runs:
             compile "$copy" "$tmp" slides
             rm -rf "$slides"
             mv "$tmp/slides" "$slides"
-            # カンペ用: カンペがあれば、スライド 1 枚ごとにカンペを添えた PDF を <名前>.notes.pdf に作る
-            if grep -qE '^\.speakernote([[:space:]]|$)' "$f"; then
+            # カンペ用: カンペがあれば、スライド 1 枚ごとにカンペを添えた PDF を <名前>.notes.pdf に作る。
+            # 見るのは文書そのものの行頭の .speakernote だけ (.include 先のカンペは数えない)
+            if grep -qE '^\.speakernote([[:space:]]|\{|$)' "$f"; then
               printf '\n.slides speakernotes:{yes}\n' >> "$copy"
               compile "$copy" "$tmp" notes --pdf --pdf-no-sandbox
               mv "$tmp/notes.pdf" "$notes"
@@ -191,7 +192,7 @@ runs:
               echo
               { common "$f"; cat "$f"; } | awk '
                 /^\.(doctype|slides)([[:space:]]|\{|$)/ || /^<<<+[[:space:]]*$/ || /^\.pagebreak[[:space:]]*$/ { next }
-                /^\.speakernote[[:space:]]*$/ { note = 1; frag = 0; next }
+                /^\.speakernote([[:space:]]|\{|$)/ { note = 1; frag = 0; next }
                 note && (/^(    |\t)/ || /^[[:space:]]*$/) { next }
                 { note = 0 }
                 /^\.fragment([[:space:]]+behavior:\{[a-z]+\})?[[:space:]]*$/ { frag = 1; next }
