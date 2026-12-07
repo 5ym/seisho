@@ -1,0 +1,7 @@
+.doctype {paged}
+.doclang {Japanese}
+.theme {paperwhite} layout:{minimal}
+.pageformat size:{A4} margin:{2cm}
+.font {GoogleFonts:BIZ UDPGothic} code:{GoogleFonts:M PLUS 1 Code}
+.numbering
+    - headings: none

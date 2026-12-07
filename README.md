@@ -47,7 +47,7 @@ jobs:
 文書に `.doctype {slides}` と書く (またはリポジトリ直下の `_seisho.qd` に書く) とスライドとして扱い、2 つ作ります。
 
 - **発表用の HTML**: `pdf/<名前>.slides/index.html`。ブラウザで開いて発表します (段階表示や切り替えの動きもそのまま)。既定の設定は [_setup-slides.qd](_setup-slides.qd) (16:9・BIZ UDPゴシック・大きめの文字)
-- **配る用の PDF**: `pdf/<名前>.pdf`。スライドの区切り (`<<<`) と `.slides` を外し、A4 の文書として続けて読める形にします
+- **配る用の PDF**: `pdf/<名前>.pdf`。スライドの区切り (`<<<`) と `.slides` を外し、A4 の文書として続けて読める形にします。既定の設定は [_setup-handout.qd](_setup-handout.qd) (A4・BIZ UDPゴシック・見出しの番号なし)
 
 スライドは `<<<` の行で区切ります。書き方は [sample-slides.qd](sample-slides.qd) を参照。
 
