@@ -166,12 +166,13 @@ runs:
             mv "$tmp/slides" "$slides"
             # 配る用: スライドの設定と区切りを外し、続けて読める文書にして PDF を作る。
             # .fragment (段階表示) はスライドでしか呼べないので、行頭の .fragment を外して中身の字下げを戻す
+            # (字下げの中、たとえば .row の中の .fragment は外せない)
             {
               if [ -n "$SETUP" ]; then cat "$SETUP"; else echo '.doctype {paged}'; fi
               echo
               { common "$f"; cat "$f"; } | awk '
-                /^\.(doctype|slides)([[:space:]]|$)/ || /^<<<+[[:space:]]*$/ || /^\.pagebreak[[:space:]]*$/ { next }
-                /^\.fragment([[:space:]]|$)/ { frag = 1; next }
+                /^\.(doctype|slides)([[:space:]]|\{|$)/ || /^<<<+[[:space:]]*$/ || /^\.pagebreak[[:space:]]*$/ { next }
+                /^\.fragment([[:space:]]+behavior:\{[a-z]+\})?[[:space:]]*$/ { frag = 1; next }
                 frag && /^(    |\t)/ { sub(/^(    |\t)/, ""); print; next }
                 frag && /^[[:space:]]*$/ { print; next }
                 { frag = 0; print }
