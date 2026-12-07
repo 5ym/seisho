@@ -22,6 +22,10 @@ inputs:
     description: PDF を送る rclone の送り先 (例 onedrive:Documents/report)。output-dir と同じフォルダ構造で置く
     required: false
     default: ""
+  pages:
+    description: "true なら output-dir の中身 (PDF とスライドの HTML) に一覧のページを足して GitHub Pages に出す。ワークフローに pages: write・id-token: write の権限と environment github-pages が要る"
+    required: false
+    default: "false"
   quarkdown-major:
     description: 使う Quarkdown のメジャーバージョン。その系列の最新リリースを使う
     required: false
@@ -30,6 +34,11 @@ inputs:
     description: Quarkdown のリリースを調べるための GitHub のトークン
     required: false
     default: ${{ github.token }}
+
+outputs:
+  page-url:
+    description: pages が true のとき、公開した GitHub Pages の URL
+    value: ${{ steps.pages.outputs.page_url }}
 
 runs:
   using: composite
@@ -240,3 +249,25 @@ runs:
           git pull --quiet --rebase origin "$branch"
         done
         exit 1
+    # Pages は変換が無い回も出す (Pages を有効にした直後や、workflow_dispatch で出し直すとき)
+    - name: build pages
+      if: inputs.pages == 'true'
+      shell: bash
+      env:
+        OUT: ${{ steps.list.outputs.out }}
+      run: |
+        site="$RUNNER_TEMP/seisho-site"
+        rm -rf "$site"
+        mkdir -p "$site" "$OUT"
+        cp -R "$OUT/." "$site/"
+        rm -f "$site/.seisho"
+        bash "$GITHUB_ACTION_PATH/pages-index.sh" "$OUT" "$site"
+    - name: upload pages
+      if: inputs.pages == 'true'
+      uses: actions/upload-pages-artifact@v5
+      with:
+        path: ${{ runner.temp }}/seisho-site
+    - name: deploy pages
+      if: inputs.pages == 'true'
+      id: pages
+      uses: actions/deploy-pages@v5

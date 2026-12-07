@@ -9,4 +9,5 @@
 - 文書か `_seisho.qd` に `.doctype {slides}` の行があればスライドとして扱います。HTML を `<output-dir>/<名前>.slides/` に作り (前のものは消して置き換える)、配る用の PDF は `.doctype`・`.slides` の行と、区切りの `<<<`・`.pagebreak` の行を外し、行頭の `.fragment` を外して中身の字下げを戻したものを既定の設定 (`default-setup` が `false` なら `.doctype {paged}` だけ) で作ります。スライドでなくなった文書と、消した文書の `.slides/` は消します。rclone で送るのは PDF だけです。
 - `--strict` で変換するので、未定義の関数などがあれば失敗します。
 - `rclone-config` と `rclone-remote` を指定すると、変換した PDF を送り先にも同じフォルダ構造で送り、消した `.qd` の PDF は送り先からも消します。送り先にある他のファイルには触りません。送り先で空になったフォルダは残ります (送り先の無関係な空フォルダまで消さないため)。送るのはコミットより先で、送れなかったときはジョブを失敗させて `.seisho` を進めないので、次の実行でまた送ります。
+- `pages` が `true` のときは、変換が無い回も含めて毎回、`output-dir` の写しから `.seisho` を除き、一覧のページ (`index.html`。文書ごとに `.docname` のタイトル、スライドの HTML と PDF へのリンク。パスの逆順) を足して、[upload-pages-artifact](https://github.com/actions/upload-pages-artifact) と [deploy-pages](https://github.com/actions/deploy-pages) で出します。出したページの URL は出力 `page-url` です。
 - Quarkdown は `quarkdown-major` の系列の最新リリースを [setup-quarkdown](https://github.com/quarkdown-labs/setup-quarkdown) で入れ、版ごとに `actions/cache` でキャッシュします。PDF は HTML をヘッドレス Chrome で描くので LaTeX は要りません。
