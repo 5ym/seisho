@@ -1,0 +1,6 @@
+.doctype {slides}
+.doclang {Japanese}
+.theme {paperwhite} layout:{focus}
+.pageformat width:{1280px} height:{720px}
+.font {GoogleFonts:BIZ UDPGothic} code:{GoogleFonts:M PLUS 1 Code} size:{30px}
+.slides transition:{fade}

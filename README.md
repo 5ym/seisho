@@ -1,6 +1,6 @@
 # seisho / 清書
 
-清書。リポジトリの `.qd` を [Quarkdown](https://github.com/iamgio/quarkdown) で PDF にし、同じブランチの `pdf/` フォルダ (と、指定すれば OneDrive などの送り先) に置く GitHub Action。
+清書。リポジトリの `.qd` を [Quarkdown](https://github.com/iamgio/quarkdown) で PDF にし (スライドは発表用の HTML と配る用の PDF)、同じブランチの `pdf/` フォルダ (と、指定すれば OneDrive などの送り先) に置く GitHub Action。
 
 ## 使い方
 
@@ -40,6 +40,30 @@ jobs:
 
 - 日本語フォントは同梱されていないので `.font` で指定しています。コード用も指定しないと、コード中の日本語が豆腐になります。
 - Mermaid の図の中は日本語が出ません。ラベルは英数字で書いてください。
+
+## スライド
+
+文書に `.doctype {slides}` と書く (またはリポジトリ直下の `_seisho.qd` に書く) とスライドとして扱い、2 つ作ります。
+
+- **発表用の HTML**: `pdf/<名前>.slides/index.html`。ブラウザで開いて発表します (段階表示や切り替えの動きもそのまま)。既定の設定は [_setup-slides.qd](_setup-slides.qd) (16:9・BIZ UDPゴシック・大きめの文字)
+- **配る用の PDF**: `pdf/<名前>.pdf`。スライドの区切り (`<<<`) と `.slides` を外し、A4 の文書として続けて読める形にします
+
+スライドは `<<<` の行で区切ります。書き方は [sample-slides.qd](sample-slides.qd) を参照。
+
+- 段階表示の `.fragment` はスライドでしか使えないので、配る用の PDF では外して中身だけ残します。外せるのは行頭に書いたものだけです。`.row` などの字下げの中に入れると、配る用の PDF が作れずに失敗します。
+
+## リポジトリ共通の設定とデザイン
+
+リポジトリ直下に置いたものが、全部の文書に効きます (既定の設定の後、文書の前に足します)。変えると全部の文書を作り直します。
+
+| ファイル | 効く先 |
+| --- | --- |
+| `_seisho.qd` | 全部の文書 (スライドの配る用の PDF も) |
+| `_seisho.css` | 全部の文書 |
+| `_seisho-slides.qd` | スライドの HTML だけ |
+| `_seisho-slides.css` | スライドの HTML だけ |
+
+CSS は Quarkdown の `.css` で読み込みます。見出しの色や帯、余白などを変えられます。
 
 ## OneDrive などにも置く
 

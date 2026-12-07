@@ -1,5 +1,5 @@
 name: seisho (Quarkdown to PDF)
-description: 清書。リポジトリ内の .qd を Quarkdown で PDF にし、同じブランチの pdf フォルダ (と、指定すれば OneDrive などの rclone の送り先) へ置く
+description: 清書。リポジトリ内の .qd を Quarkdown で PDF (スライドは発表用の HTML と配る用の PDF) にし、同じブランチの pdf フォルダ (と、指定すれば OneDrive などの rclone の送り先) へ置く
 author: 5ym
 branding:
   icon: file-text
@@ -65,6 +65,12 @@ runs:
         }
         list D > "$RUNNER_TEMP/seisho-deleted.txt"
         list AM > "$RUNNER_TEMP/seisho-modified.txt"
+        # リポジトリ共通の設定 (直下の _seisho*.qd / _seisho*.css) が変わったら、全部の文書に効くので全部作り直す
+        if git diff --no-renames --name-only "$base" "$head" -- \
+            _seisho.qd _seisho.css _seisho-slides.qd _seisho-slides.css | grep -q .; then
+          git ls-files -- '*.qd' | grep -v '\(^\|/\)_' | awk -v p="$OUT/" 'index($0, p) != 1' \
+            > "$RUNNER_TEMP/seisho-modified.txt" || true
+        fi
         echo "head=$head" >> "$GITHUB_OUTPUT"
         echo "out=$OUT" >> "$GITHUB_OUTPUT"
         [ -s "$RUNNER_TEMP/seisho-modified.txt" ] && echo "convert=true" >> "$GITHUB_OUTPUT"
@@ -118,27 +124,73 @@ runs:
         OUT: ${{ steps.list.outputs.out }}
         HEAD_SHA: ${{ steps.list.outputs.head }}
         SETUP: ${{ inputs.default-setup == 'true' && format('{0}/_setup.qd', github.action_path) || '' }}
+        SLIDES_SETUP: ${{ inputs.default-setup == 'true' && format('{0}/_setup-slides.qd', github.action_path) || '' }}
       run: |
-        while read -r f; do
-          in=$f
-          if [ -n "$SETUP" ]; then
-            # 既定の設定を先頭に足した写しを、相対パスが変わらないよう同じフォルダに作る
-            in="$(dirname "$f")/.seisho.$(basename "$f")"
-            { cat "$SETUP"; echo; cat "$f"; } > "$in"
+        root=$PWD
+        # リポジトリ直下の CSS を読む .css。.read は文書のフォルダから読むので、そこからの相対パスにする
+        css() {
+          if [ -f "$root/$2" ]; then
+            printf '.css {.read {%s}}\n\n' "$(realpath --relative-to="$(dirname "$1")" "$root/$2")"
           fi
-          # Quarkdown は出力名の記号 (全角のコロンや空白など) を - に置き換えるので、
-          # 一時ディレクトリに固定の名前で出してから元の名前へ移す。
-          # --pdf-no-sandbox は ubuntu ランナーでは AppArmor により Chrome の sandbox が使えないため
+        }
+        # リポジトリ共通の設定。$2 が slides なら、スライドの HTML だけに効く設定も足す
+        common() {
+          if [ -f _seisho.qd ]; then cat _seisho.qd; echo; fi
+          css "$1" _seisho.css
+          if [ "$2" = slides ]; then
+            if [ -f _seisho-slides.qd ]; then cat _seisho-slides.qd; echo; fi
+            css "$1" _seisho-slides.css
+          fi
+        }
+        # .doctype {slides} が文書か _seisho.qd にあればスライド。-q は見つかれば無い方のファイルを気にしない
+        is_slides() {
+          grep -qsE '^\.doctype[[:space:]]*\{slides\}' "$1" _seisho.qd
+        }
+        # Quarkdown は出力名の記号 (全角のコロンや空白など) を - に置き換えるので、
+        # 一時ディレクトリに固定の名前で出してから元の名前へ移す。
+        # --pdf-no-sandbox は ubuntu ランナーでは AppArmor により Chrome の sandbox が使えないため
+        compile() {
+          quarkdown c "$1" --strict --allow global-read --out "$2" --out-name "$3" "${@:4}"
+        }
+        while read -r f; do
+          # 設定を先頭に足した写しを、相対パスが変わらないよう同じフォルダに作って変換する
+          copy="$(dirname "$f")/.seisho.$(basename "$f")"
+          slides="$OUT/${f%.*}.slides"
           tmp=$(mktemp -d)
-          quarkdown c "$in" --pdf --strict --allow global-read --pdf-no-sandbox \
-            --out "$tmp" --out-name document
-          [ "$in" = "$f" ] || rm -f "$in"
           mkdir -p "$OUT/$(dirname "$f")"
+          if is_slides "$f"; then
+            # 発表用: スライドの HTML (index.html と、その読むファイル一式) を <名前>.slides/ に置く
+            { if [ -n "$SLIDES_SETUP" ]; then cat "$SLIDES_SETUP"; echo; fi; common "$f" slides; cat "$f"; } > "$copy"
+            compile "$copy" "$tmp" slides
+            rm -rf "$slides"
+            mv "$tmp/slides" "$slides"
+            # 配る用: スライドの設定と区切りを外し、続けて読める文書にして PDF を作る。
+            # .fragment (段階表示) はスライドでしか呼べないので、行頭の .fragment を外して中身の字下げを戻す
+            # (字下げの中、たとえば .row の中の .fragment は外せない)
+            {
+              if [ -n "$SETUP" ]; then cat "$SETUP"; else echo '.doctype {paged}'; fi
+              echo
+              { common "$f"; cat "$f"; } | awk '
+                /^\.(doctype|slides)([[:space:]]|\{|$)/ || /^<<<+[[:space:]]*$/ || /^\.pagebreak[[:space:]]*$/ { next }
+                /^\.fragment([[:space:]]+behavior:\{[a-z]+\})?[[:space:]]*$/ { frag = 1; next }
+                frag && /^(    |\t)/ { sub(/^(    |\t)/, ""); print; next }
+                frag && /^[[:space:]]*$/ { print; next }
+                { frag = 0; print }
+              '
+            } > "$copy"
+          else
+            # スライドをやめた文書の HTML は消す
+            rm -rf "$slides"
+            { if [ -n "$SETUP" ]; then cat "$SETUP"; echo; fi; common "$f"; cat "$f"; } > "$copy"
+          fi
+          compile "$copy" "$tmp" document --pdf --pdf-no-sandbox
+          rm -f "$copy"
           mv "$tmp/document.pdf" "$OUT/${f%.*}.pdf"
           rm -rf "$tmp"
         done < "$RUNNER_TEMP/seisho-modified.txt"
         while read -r f; do
           rm -f "$OUT/${f%.*}.pdf"
+          rm -rf "$OUT/${f%.*}.slides"
         done < "$RUNNER_TEMP/seisho-deleted.txt"
         [ -d "$OUT" ] && find "$OUT" -type d -empty -delete
         mkdir -p "$OUT"
