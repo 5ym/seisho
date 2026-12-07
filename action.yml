@@ -134,6 +134,7 @@ runs:
         HEAD_SHA: ${{ steps.list.outputs.head }}
         SETUP: ${{ inputs.default-setup == 'true' && format('{0}/_setup.qd', github.action_path) || '' }}
         SLIDES_SETUP: ${{ inputs.default-setup == 'true' && format('{0}/_setup-slides.qd', github.action_path) || '' }}
+        HANDOUT_SETUP: ${{ inputs.default-setup == 'true' && format('{0}/_setup-handout.qd', github.action_path) || '' }}
       run: |
         root=$PWD
         # リポジトリ直下の CSS を読む .css。.read は文書のフォルダから読むので、そこからの相対パスにする
@@ -178,7 +179,8 @@ runs:
             # カンペ用: カンペがあれば、スライド 1 枚ごとにカンペを添えた PDF を <名前>.notes.pdf に作る。
             # 見るのは文書そのものの行頭の .speakernote だけ (.include 先のカンペは数えない)
             if grep -qE '^\.speakernote([[:space:]]|\{|$)' "$f"; then
-              printf '\n.slides speakernotes:{yes}\n' >> "$copy"
+              # reveal.js はカンペの欄の字体を Helvetica に決めているので、日本語が豆腐にならないよう本文の字体にする
+              printf '\n.css\n    .reveal .speaker-notes { font-family: inherit; }\n    .reveal .speaker-notes::before { content: "カンペ"; }\n\n.slides speakernotes:{yes}\n' >> "$copy"
               compile "$copy" "$tmp" notes --pdf --pdf-no-sandbox
               mv "$tmp/notes.pdf" "$notes"
             else
@@ -188,7 +190,7 @@ runs:
             # .fragment (段階表示) はスライドでしか呼べないので、行頭の .fragment を外して中身の字下げを戻す
             # (字下げの中、たとえば .row の中の .fragment は外せない)。行頭のカンペ (.speakernote) は中身ごと外す
             {
-              if [ -n "$SETUP" ]; then cat "$SETUP"; else echo '.doctype {paged}'; fi
+              if [ -n "$HANDOUT_SETUP" ]; then cat "$HANDOUT_SETUP"; else echo '.doctype {paged}'; fi
               echo
               { common "$f"; cat "$f"; } | awk '
                 /^\.(doctype|slides)([[:space:]]|\{|$)/ || /^<<<+[[:space:]]*$/ || /^\.pagebreak[[:space:]]*$/ { next }
