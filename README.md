@@ -30,6 +30,7 @@ jobs:
 | `default-setup` | `true` | 既定の設定 ([_setup.qd](_setup.qd)) を各文書の先頭に足す |
 | `rclone-config` | | `rclone.conf` の中身。`rclone-remote` と一緒に指定すると、そこへも PDF を送る |
 | `rclone-remote` | | PDF を送る先 (例 `onedrive:Documents/report`) |
+| `pages` | `false` | `true` なら PDF とスライドを一覧のページと一緒に GitHub Pages に出す |
 | `quarkdown-major` | `2` | この系列の最新リリースを使う |
 
 動きの細かいところは [docs/spec.md](docs/spec.md) にまとめています。
@@ -64,6 +65,35 @@ jobs:
 | `_seisho-slides.css` | スライドの HTML だけ |
 
 CSS は Quarkdown の `.css` で読み込みます。見出しの色や帯、余白などを変えられます。
+
+## GitHub Pages に出す
+
+`pages: true` にすると、`output-dir` の中身 (PDF とスライドの HTML) に一覧のページ (`index.html`) を足して GitHub Pages に出します。一覧には文書ごとにタイトル (`.docname`) と、スライドなら発表用の HTML、配る用の PDF へのリンクが並びます。
+
+1. リポジトリの Settings → Pages の Source を「GitHub Actions」にする (`gh api -X POST repos/<owner>/<repo>/pages -f build_type=workflow` でも同じ)
+2. ワークフローに権限と environment を足す:
+
+```yaml
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+jobs:
+  pdf:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.seisho.outputs.page-url }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: seisho
+        uses: 5ym/seisho@v2
+        with:
+          pages: true
+```
+
+非公開のリポジトリでも、出したページは誰でも見られます (GitHub の有料プランで、見られる人を絞れる場合を除く)。
 
 ## OneDrive などにも置く
 
