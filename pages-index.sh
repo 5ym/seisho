@@ -35,7 +35,7 @@ while IFS= read -r pdf; do
   links="$links<a href=\"$(url "$rel" | esc)\">PDF</a>"
   rows="$rows<li><span class=\"name\">$(printf '%s' "$name" | esc)</span><span class=\"path\">$(printf '%s' "$base" | esc)</span><span class=\"links\">$links</span></li>
 "
-done < <(find "$out" -name '*.pdf' -type f | LC_ALL=C sort -r)
+done < <(find "$out" -name '*.pdf' ! -name '*.notes.pdf' -type f | LC_ALL=C sort -r)
 
 [ -n "$rows" ] || rows='<li class="empty">まだ文書はありません</li>'
 
