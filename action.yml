@@ -165,22 +165,36 @@ runs:
           # 設定を先頭に足した写しを、相対パスが変わらないよう同じフォルダに作って変換する
           copy="$(dirname "$f")/.seisho.$(basename "$f")"
           slides="$OUT/${f%.*}.slides"
+          notes="$OUT/${f%.*}.notes.pdf"
           tmp=$(mktemp -d)
           mkdir -p "$OUT/$(dirname "$f")"
           if is_slides "$f"; then
-            # 発表用: スライドの HTML (index.html と、その読むファイル一式) を <名前>.slides/ に置く
+            # 発表用: スライドの HTML (index.html と、その読むファイル一式) を <名前>.slides/ に置く。
+            # カンペ (.speakernote) は、発表中に S キーで開く発表者の画面にだけ出る
             { if [ -n "$SLIDES_SETUP" ]; then cat "$SLIDES_SETUP"; echo; fi; common "$f" slides; cat "$f"; } > "$copy"
             compile "$copy" "$tmp" slides
             rm -rf "$slides"
             mv "$tmp/slides" "$slides"
+            # カンペ用: カンペがあれば、スライド 1 枚ごとにカンペを添えた PDF を <名前>.notes.pdf に作る。
+            # 見るのは文書そのものの行頭の .speakernote だけ (.include 先のカンペは数えない)
+            if grep -qE '^\.speakernote([[:space:]]|\{|$)' "$f"; then
+              printf '\n.slides speakernotes:{yes}\n' >> "$copy"
+              compile "$copy" "$tmp" notes --pdf --pdf-no-sandbox
+              mv "$tmp/notes.pdf" "$notes"
+            else
+              rm -f "$notes"
+            fi
             # 配る用: スライドの設定と区切りを外し、続けて読める文書にして PDF を作る。
             # .fragment (段階表示) はスライドでしか呼べないので、行頭の .fragment を外して中身の字下げを戻す
-            # (字下げの中、たとえば .row の中の .fragment は外せない)
+            # (字下げの中、たとえば .row の中の .fragment は外せない)。行頭のカンペ (.speakernote) は中身ごと外す
             {
               if [ -n "$SETUP" ]; then cat "$SETUP"; else echo '.doctype {paged}'; fi
               echo
               { common "$f"; cat "$f"; } | awk '
                 /^\.(doctype|slides)([[:space:]]|\{|$)/ || /^<<<+[[:space:]]*$/ || /^\.pagebreak[[:space:]]*$/ { next }
+                /^\.speakernote([[:space:]]|\{|$)/ { note = 1; frag = 0; next }
+                note && (/^(    |\t)/ || /^[[:space:]]*$/) { next }
+                { note = 0 }
                 /^\.fragment([[:space:]]+behavior:\{[a-z]+\})?[[:space:]]*$/ { frag = 1; next }
                 frag && /^(    |\t)/ { sub(/^(    |\t)/, ""); print; next }
                 frag && /^[[:space:]]*$/ { print; next }
@@ -188,8 +202,9 @@ runs:
               '
             } > "$copy"
           else
-            # スライドをやめた文書の HTML は消す
+            # スライドをやめた文書の HTML とカンペは消す
             rm -rf "$slides"
+            rm -f "$notes"
             { if [ -n "$SETUP" ]; then cat "$SETUP"; echo; fi; common "$f"; cat "$f"; } > "$copy"
           fi
           compile "$copy" "$tmp" document --pdf --pdf-no-sandbox
@@ -198,7 +213,7 @@ runs:
           rm -rf "$tmp"
         done < "$RUNNER_TEMP/seisho-modified.txt"
         while read -r f; do
-          rm -f "$OUT/${f%.*}.pdf"
+          rm -f "$OUT/${f%.*}.pdf" "$OUT/${f%.*}.notes.pdf"
           rm -rf "$OUT/${f%.*}.slides"
         done < "$RUNNER_TEMP/seisho-deleted.txt"
         [ -d "$OUT" ] && find "$OUT" -type d -empty -delete
@@ -219,8 +234,18 @@ runs:
         conf="$RUNNER_TEMP/seisho-rclone.conf"
         trap 'rm -f "$conf"' EXIT
         (umask 077 && printf '%s\n' "$RCLONE_CONF" > "$conf")
-        sed 's/\.qd$/.pdf/' "$RUNNER_TEMP/seisho-modified.txt" > "$RUNNER_TEMP/seisho-up.txt"
-        sed 's/\.qd$/.pdf/' "$RUNNER_TEMP/seisho-deleted.txt" > "$RUNNER_TEMP/seisho-rm.txt"
+        # PDF と、あればカンペの PDF (<名前>.notes.pdf) を送る
+        # 消した文書は PDF とカンペを消し、カンペをやめた文書はカンペだけを消す
+        sed -e 's/\.qd$/.pdf/p' -e 's/\.pdf$/.notes.pdf/' "$RUNNER_TEMP/seisho-deleted.txt" > "$RUNNER_TEMP/seisho-rm.txt"
+        : > "$RUNNER_TEMP/seisho-up.txt"
+        while read -r f; do
+          echo "${f%.*}.pdf" >> "$RUNNER_TEMP/seisho-up.txt"
+          if [ -f "$OUT/${f%.*}.notes.pdf" ]; then
+            echo "${f%.*}.notes.pdf" >> "$RUNNER_TEMP/seisho-up.txt"
+          else
+            echo "${f%.*}.notes.pdf" >> "$RUNNER_TEMP/seisho-rm.txt"
+          fi
+        done < "$RUNNER_TEMP/seisho-modified.txt"
         if [ -s "$RUNNER_TEMP/seisho-up.txt" ]; then
           rclone copy --config "$conf" --files-from-raw "$RUNNER_TEMP/seisho-up.txt" "$OUT" "$REMOTE"
         fi
@@ -261,6 +286,8 @@ runs:
         mkdir -p "$site" "$OUT"
         cp -R "$OUT/." "$site/"
         rm -f "$site/.seisho"
+        # カンペの PDF は発表する人のためのものなので、Pages には出さない
+        find "$site" -name '*.notes.pdf' -type f -delete
         bash "$GITHUB_ACTION_PATH/pages-index.sh" "$OUT" "$site"
     - name: upload pages
       if: inputs.pages == 'true'
