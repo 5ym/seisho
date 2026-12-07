@@ -10,6 +10,11 @@ esc() {
   sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g' -e 's/"/\&quot;/g'
 }
 
+# リンク先は / 以外を percent-encode する (空白・#・?・% の入ったパスでも飛べるように)
+url() {
+  jq -rn --arg s "$1" '$s | @uri | gsub("%2F"; "/")'
+}
+
 repo=${GITHUB_REPOSITORY#*/}
 title=$(printf '%s' "$repo" | esc)
 
@@ -25,9 +30,9 @@ while IFS= read -r pdf; do
   [ -n "$name" ] || name=$base
   links=""
   if [ -f "$out/$base.slides/index.html" ]; then
-    links="<a href=\"$(printf '%s' "$base.slides/" | esc)\">スライド</a>"
+    links="<a href=\"$(url "$base.slides/" | esc)\">スライド</a>"
   fi
-  links="$links<a href=\"$(printf '%s' "$rel" | esc)\">PDF</a>"
+  links="$links<a href=\"$(url "$rel" | esc)\">PDF</a>"
   rows="$rows<li><span class=\"name\">$(printf '%s' "$name" | esc)</span><span class=\"path\">$(printf '%s' "$base" | esc)</span><span class=\"links\">$links</span></li>
 "
 done < <(find "$out" -name '*.pdf' -type f | LC_ALL=C sort -r)
