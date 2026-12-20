@@ -104,14 +104,14 @@ runs:
     - name: cache quarkdown
       id: quarkdown-cache
       if: steps.list.outputs.convert == 'true'
-      uses: actions/cache@v6
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
       with:
         # 本体 (JRE 同梱) と chrome-headless-shell が全てこの下に入る
         path: ${{ runner.tool_cache }}/quarkdown
         key: quarkdown-${{ runner.os }}-${{ steps.quarkdown.outputs.version }}
     - name: install quarkdown
       if: steps.list.outputs.convert == 'true' && steps.quarkdown-cache.outputs.cache-hit != 'true'
-      uses: quarkdown-labs/setup-quarkdown@v1
+      uses: quarkdown-labs/setup-quarkdown@7f1c7a66fd944e1717778356590e57469a525ca4 # v1
       with:
         quarkdown-version: ${{ steps.quarkdown.outputs.version }}
     - name: use cached quarkdown
@@ -293,10 +293,10 @@ runs:
         bash "$GITHUB_ACTION_PATH/pages-index.sh" "$OUT" "$site"
     - name: upload pages
       if: inputs.pages == 'true'
-      uses: actions/upload-pages-artifact@v5
+      uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5
       with:
         path: ${{ runner.temp }}/seisho-site
     - name: deploy pages
       if: inputs.pages == 'true'
       id: pages
-      uses: actions/deploy-pages@v5
+      uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5
